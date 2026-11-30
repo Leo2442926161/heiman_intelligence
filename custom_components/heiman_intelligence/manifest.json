@@ -4,19 +4,13 @@
   "codeowners": ["@heimanwifi"],
   "config_flow": true,
   "dependencies": ["zeroconf"],
-  "dhcp": [
-    {
-      "hostname": "heiman*",
-      "macaddress": "A8C1D6*"
-    }
-  ],
   "documentation": "https://github.com/Leo2442926161/heiman_intelligence",
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/Leo2442926161/heiman_intelligence/issues",
   "quality_scale": "bronze",
   "requirements": [],
-  "version": "1.0.3",
+  "version": "1.0.4",
   "zeroconf": [
     {
       "name": "heiman*",

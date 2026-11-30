@@ -10,6 +10,7 @@ from homeassistant.components.climate import (
 )
 from homeassistant.const import ATTR_TEMPERATURE
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -88,18 +89,23 @@ class HeimanIntelligenceClimate(CoordinatorEntity[HeimanIntelligenceCoordinator]
         return HVACMode.HEAT if heating else HVACMode.OFF
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        await self.coordinator.device.async_set_state(
-            self.hass, "heating", hvac_mode == HVACMode.HEAT, self._endpoint.control_ids
-        )
-        await self.coordinator.async_request_refresh()
+        await self._async_set_property("heating", hvac_mode == HVACMode.HEAT)
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         temperature = kwargs.get(ATTR_TEMPERATURE)
         if temperature is None:
             return
-        await self.coordinator.device.async_set_state(
-            self.hass, "target_temperature", temperature, self._endpoint.control_ids
+        await self._async_set_property("target_temperature", temperature)
+
+    async def _async_set_property(self, property_id: str, value: Any) -> None:
+        ok = await self.coordinator.device.async_set_state(
+            self.hass, property_id, value, self._endpoint.control_ids
         )
+        if not ok:
+            message = f"Failed to set {property_id} on {self._endpoint.id}"
+            if detail := self.coordinator.device.last_error:
+                message = f"{message}: {detail}"
+            raise HomeAssistantError(message)
         await self.coordinator.async_request_refresh()
 
     @property

@@ -12,7 +12,6 @@ Communication: direct HTTP (local, no cloud, no MQTT broker needed)
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 import voluptuous as vol
@@ -22,12 +21,11 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
 
 from .const import DOMAIN, PLATFORMS
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-
-_LOGGER = logging.getLogger(__name__)
 
 SERVICE_SET_PROPERTY = "set_property"
 SERVICE_CALL_ACTION = "call_action"
@@ -40,37 +38,51 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 
     async def async_set_property(call: ServiceCall) -> None:
         entry_id = call.data["entry_id"]
-        coordinator = hass.data[DOMAIN].get(entry_id)
+        coordinator = hass.data.get(DOMAIN, {}).get(entry_id)
         if coordinator is None:
-            _LOGGER.warning("No Heiman Intelligence config entry found for %s", entry_id)
-            return
+            raise HomeAssistantError(
+                f"No Heiman Intelligence config entry found for {entry_id}"
+            )
         ok = await coordinator.device.async_set_state(
             hass,
             call.data["property"],
             call.data.get("value"),
             call.data.get("device_id"),
         )
-        if ok:
-            await coordinator.async_request_refresh()
+        if not ok:
+            message = (
+                f"Failed to set {call.data['property']} on {coordinator.device.host}"
+            )
+            if detail := coordinator.device.last_error:
+                message = f"{message}: {detail}"
+            raise HomeAssistantError(message)
+        await coordinator.async_request_refresh()
 
     async def async_call_action(call: ServiceCall) -> None:
         entry_id = call.data["entry_id"]
-        coordinator = hass.data[DOMAIN].get(entry_id)
+        coordinator = hass.data.get(DOMAIN, {}).get(entry_id)
         if coordinator is None:
-            _LOGGER.warning("No Heiman Intelligence config entry found for %s", entry_id)
-            return
+            raise HomeAssistantError(
+                f"No Heiman Intelligence config entry found for {entry_id}"
+            )
         ok = await coordinator.device.async_call_action(
             hass,
             call.data["action"],
             call.data.get("device_id"),
             call.data.get("params"),
         )
-        if ok:
-            await coordinator.async_request_refresh()
+        if not ok:
+            message = (
+                f"Failed to call {call.data['action']} on {coordinator.device.host}"
+            )
+            if detail := coordinator.device.last_error:
+                message = f"{message}: {detail}"
+            raise HomeAssistantError(message)
+        await coordinator.async_request_refresh()
 
     async def async_install_firmware(call: ServiceCall) -> None:
         entry_id = call.data["entry_id"]
-        coordinator = hass.data[DOMAIN].get(entry_id)
+        coordinator = hass.data.get(DOMAIN, {}).get(entry_id)
         if coordinator is None:
             raise HomeAssistantError(
                 f"No Heiman Intelligence config entry found for {entry_id}"
@@ -97,7 +109,8 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 
         await coordinator.async_request_refresh()
 
-    hass.services.async_register(
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_SET_PROPERTY,
         async_set_property,
@@ -110,7 +123,8 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
             }
         ),
     )
-    hass.services.async_register(
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_CALL_ACTION,
         async_call_action,
@@ -123,7 +137,8 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
             }
         ),
     )
-    hass.services.async_register(
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_INSTALL_FIRMWARE,
         async_install_firmware,

@@ -11,6 +11,7 @@ from homeassistant.components.light import (
     LightEntity,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -45,7 +46,9 @@ async def async_setup_entry(
         async_add_entities(entities)
 
 
-class HeimanIntelligenceLight(CoordinatorEntity[HeimanIntelligenceCoordinator], LightEntity):
+class HeimanIntelligenceLight(
+    CoordinatorEntity[HeimanIntelligenceCoordinator], LightEntity
+):
     _attr_has_entity_name = True
     _attr_min_color_temp_kelvin = 2000
     _attr_max_color_temp_kelvin = 6535
@@ -166,43 +169,38 @@ class HeimanIntelligenceLight(CoordinatorEntity[HeimanIntelligenceCoordinator], 
         return ColorMode.ONOFF
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.coordinator.device.async_set_state(
-            self.hass,
-            self._first_key(ON_KEYS, "power"),
-            True,
-            self._endpoint.control_ids,
-        )
-        if ATTR_BRIGHTNESS in kwargs:
-            await self.coordinator.device.async_set_state(
-                self.hass,
-                self._first_key(BRIGHTNESS_KEYS, "brightness"),
-                kwargs[ATTR_BRIGHTNESS],
-                self._endpoint.control_ids,
-            )
-        if ATTR_COLOR_TEMP_KELVIN in kwargs:
-            await self.coordinator.device.async_set_state(
-                self.hass,
-                self._first_key(COLOR_TEMP_KEYS, "color_temp_kelvin"),
-                kwargs[ATTR_COLOR_TEMP_KELVIN],
-                self._endpoint.control_ids,
-            )
-        if ATTR_RGB_COLOR in kwargs:
-            await self.coordinator.device.async_set_state(
-                self.hass,
-                self._first_key(RGB_KEYS, "rgb"),
-                list(kwargs[ATTR_RGB_COLOR]),
-                self._endpoint.control_ids,
-            )
-        await self.coordinator.async_request_refresh()
+        try:
+            await self._async_set_property(self._first_key(ON_KEYS, "power"), True)
+            if ATTR_BRIGHTNESS in kwargs:
+                await self._async_set_property(
+                    self._first_key(BRIGHTNESS_KEYS, "brightness"),
+                    kwargs[ATTR_BRIGHTNESS],
+                )
+            if ATTR_COLOR_TEMP_KELVIN in kwargs:
+                await self._async_set_property(
+                    self._first_key(COLOR_TEMP_KEYS, "color_temp_kelvin"),
+                    kwargs[ATTR_COLOR_TEMP_KELVIN],
+                )
+            if ATTR_RGB_COLOR in kwargs:
+                await self._async_set_property(
+                    self._first_key(RGB_KEYS, "rgb"), list(kwargs[ATTR_RGB_COLOR])
+                )
+        finally:
+            await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.device.async_set_state(
-            self.hass,
-            self._first_key(ON_KEYS, "power"),
-            False,
-            self._endpoint.control_ids,
-        )
+        await self._async_set_property(self._first_key(ON_KEYS, "power"), False)
         await self.coordinator.async_request_refresh()
+
+    async def _async_set_property(self, property_id: str, value: Any) -> None:
+        ok = await self.coordinator.device.async_set_state(
+            self.hass, property_id, value, self._endpoint.control_ids
+        )
+        if not ok:
+            message = f"Failed to set {property_id} on {self._endpoint.id}"
+            if detail := self.coordinator.device.last_error:
+                message = f"{message}: {detail}"
+            raise HomeAssistantError(message)
 
     @property
     def available(self) -> bool:

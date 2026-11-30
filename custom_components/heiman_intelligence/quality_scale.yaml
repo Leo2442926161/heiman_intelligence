@@ -1,7 +1,5 @@
 rules:
-  action-setup:
-    status: exempt
-    comment: No custom actions are defined.
+  action-setup: done
   appropriate-polling: done
   brands: done
   common-modules: done
@@ -10,9 +8,7 @@ rules:
     comment: Tests to be added.
   config-flow: done
   dependency-transparency: done
-  docs-actions:
-    status: exempt
-    comment: No custom actions are defined.
+  docs-actions: done
   docs-high-level-description: done
   docs-installation-instructions: done
   docs-removal-instations: done

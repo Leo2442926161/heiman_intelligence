@@ -9,6 +9,7 @@ from homeassistant.components.cover import (
     CoverEntityFeature,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -77,30 +78,29 @@ class HeimanIntelligenceCover(CoordinatorEntity[HeimanIntelligenceCoordinator], 
             return None
 
     async def async_open_cover(self, **kwargs: Any) -> None:
-        await self.coordinator.device.async_set_state(
-            self.hass, "position", 100, self._endpoint.control_ids
-        )
-        await self.coordinator.async_request_refresh()
+        await self._async_set_property("position", 100)
 
     async def async_close_cover(self, **kwargs: Any) -> None:
-        await self.coordinator.device.async_set_state(
-            self.hass, "position", 0, self._endpoint.control_ids
-        )
-        await self.coordinator.async_request_refresh()
+        await self._async_set_property("position", 0)
 
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         position = kwargs.get("position")
         if position is None:
             return
-        await self.coordinator.device.async_set_state(
-            self.hass, "position", position, self._endpoint.control_ids
-        )
-        await self.coordinator.async_request_refresh()
+        await self._async_set_property("position", position)
 
     async def async_stop_cover(self, **kwargs: Any) -> None:
-        await self.coordinator.device.async_set_state(
-            self.hass, "stop", True, self._endpoint.control_ids
+        await self._async_set_property("stop", True)
+
+    async def _async_set_property(self, property_id: str, value: Any) -> None:
+        ok = await self.coordinator.device.async_set_state(
+            self.hass, property_id, value, self._endpoint.control_ids
         )
+        if not ok:
+            message = f"Failed to set {property_id} on {self._endpoint.id}"
+            if detail := self.coordinator.device.last_error:
+                message = f"{message}: {detail}"
+            raise HomeAssistantError(message)
         await self.coordinator.async_request_refresh()
 
     @property

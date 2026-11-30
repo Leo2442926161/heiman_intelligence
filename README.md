@@ -85,6 +85,46 @@ HTTP and WebSocket. No Heiman account, cloud service, or authorization is needed
 
 
 
+## Advanced actions
+
+The following actions are available in **Developer tools → Actions**. Calls made
+by a Home Assistant user require an administrator account. Home Assistant also
+permits internal calls without a user context, such as automations.
+
+All three actions require `entry_id`, the Home Assistant configuration entry ID
+of the device or gateway. You can find it in the URL when opening the entry from
+**Settings → Devices & services → Heiman Intelligence**. The optional `device_id`
+selects a gateway child endpoint. Leave it empty to target the root device.
+
+| Action | Parameters | Purpose |
+|---|---|---|
+| `heiman_intelligence.set_property` | Required `property` and `value` | Write a device property, including private properties. |
+| `heiman_intelligence.call_action` | Required `action`, optional `params` dictionary | Run an action supported by the device, such as self-test, silence, or reset. |
+| `heiman_intelligence.install_firmware` | Optional `action`, `version`, `url`, and `params` dictionary | Start a firmware installation. The default action is `ota_update`. The device downloads the firmware from `url`. |
+
+For firmware installation, `params` can contain device-specific fields such as
+`sha256`, `md5`, `size`, or `channel`. If `params` includes `url` or `version`, those
+values take precedence over the corresponding top-level fields. Firmware images
+must match the target device model. A successful call means the device accepted
+the installation request. Follow the update entity to check installation status.
+
+For example, to set a gateway child property, replace both IDs and the property
+with values provided by your device.
+
+```yaml
+action: heiman_intelligence.set_property
+data:
+  entry_id: YOUR_CONFIG_ENTRY_ID
+  device_id: YOUR_CHILD_DEVICE_ID
+  property: power
+  value: true
+```
+
+These actions report an error if the configuration entry is unavailable or the
+device rejects the command or cannot be reached.
+
+---
+
 ## Home Assistant Support
 
 Compatible with:
