@@ -38,12 +38,25 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator: HeimanIntelligenceCoordinator = hass.data[DOMAIN][entry.entry_id]
-    entities = [
-        HeimanIntelligenceLight(coordinator=coordinator, entry=entry, endpoint=endpoint)
-        for endpoint in light_endpoints(coordinator.data, entry)
-    ]
-    if entities:
-        async_add_entities(entities)
+    known_unique_ids: set[str] = set()
+
+    def add_new_entities() -> None:
+        entities: list[HeimanIntelligenceLight] = []
+        for endpoint in light_endpoints(coordinator.data, entry):
+            unique_id = HeimanIntelligenceLight.make_unique_id(entry, endpoint)
+            if unique_id in known_unique_ids:
+                continue
+            known_unique_ids.add(unique_id)
+            entities.append(
+                HeimanIntelligenceLight(
+                    coordinator=coordinator, entry=entry, endpoint=endpoint
+                )
+            )
+        if entities:
+            async_add_entities(entities)
+
+    add_new_entities()
+    entry.async_on_unload(coordinator.async_add_listener(add_new_entities))
 
 
 class HeimanIntelligenceLight(
@@ -53,6 +66,13 @@ class HeimanIntelligenceLight(
     _attr_min_color_temp_kelvin = 2000
     _attr_max_color_temp_kelvin = 6535
 
+    @staticmethod
+    def make_unique_id(
+        entry: config_entries.ConfigEntry, endpoint: HeimanEndpoint
+    ) -> str:
+        root = normalize_identifier(entry.unique_id or entry.entry_id)
+        return f"{root}_{endpoint.id}_light"
+
     def __init__(
         self,
         coordinator: HeimanIntelligenceCoordinator,
@@ -61,8 +81,7 @@ class HeimanIntelligenceLight(
     ) -> None:
         super().__init__(coordinator)
         self._endpoint = endpoint
-        root = normalize_identifier(entry.unique_id or entry.entry_id)
-        self._attr_unique_id = f"{root}_{endpoint.id}_light"
+        self._attr_unique_id = self.make_unique_id(entry, endpoint)
         self._attr_name = endpoint.name
         self._attr_device_info = endpoint_device_info(endpoint, entry)
         modes: set[ColorMode] = set()

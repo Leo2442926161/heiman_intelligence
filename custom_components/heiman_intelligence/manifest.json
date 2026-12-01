@@ -10,7 +10,7 @@
   "issue_tracker": "https://github.com/Leo2442926161/heiman_intelligence/issues",
   "quality_scale": "bronze",
   "requirements": [],
-  "version": "1.0.4",
+  "version": "1.0.5",
   "zeroconf": [
     {
       "name": "heiman*",

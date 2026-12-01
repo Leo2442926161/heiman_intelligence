@@ -71,11 +71,19 @@ class HeimanIntelligenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def async_start_events(self) -> None:
         if self._event_task is None or self._event_task.done():
-            self._event_task = self.hass.async_create_task(self._async_event_loop())
+            self._event_task = self.config_entry.async_create_background_task(
+                self.hass,
+                self._async_event_loop(),
+                name=f"{DOMAIN} events {self.config_entry.entry_id}",
+            )
 
     def async_start_reconnect(self) -> None:
         if self._reconnect_task is None or self._reconnect_task.done():
-            self._reconnect_task = self.hass.async_create_task(self._async_reconnect_loop())
+            self._reconnect_task = self.config_entry.async_create_background_task(
+                self.hass,
+                self._async_reconnect_loop(),
+                name=f"{DOMAIN} reconnect {self.config_entry.entry_id}",
+            )
 
     async def async_startup_refresh(self) -> None:
         try:
@@ -109,6 +117,7 @@ class HeimanIntelligenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_shutdown(self) -> None:
         await self._async_cancel_event_task()
         await self._async_cancel_reconnect_task()
+        await super().async_shutdown()
 
     async def _async_cancel_event_task(self) -> None:
         if self._event_task is None:
